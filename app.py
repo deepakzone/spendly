@@ -1,6 +1,21 @@
-from flask import Flask, render_template
+import os
+
+from dotenv import load_dotenv
+from flask import Flask, g, render_template
+
+load_dotenv()
+
+from database.db import get_db, init_db  # noqa: E402
 
 app = Flask(__name__)
+app.secret_key = os.environ["SECRET_KEY"]
+
+
+@app.teardown_appcontext
+def close_db(e=None):
+    db = g.pop("db", None)
+    if db is not None:
+        db.close()
 
 
 # ------------------------------------------------------------------ #
@@ -62,4 +77,5 @@ def delete_expense(id):
 
 
 if __name__ == "__main__":
+    init_db()
     app.run(debug=True, port=5001)
