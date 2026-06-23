@@ -1,11 +1,13 @@
 import os
+import sqlite3
 
 from dotenv import load_dotenv
-from flask import Flask, g, render_template
+from flask import Flask, g, redirect, render_template, request, url_for
+from werkzeug.security import generate_password_hash
 
 load_dotenv()
 
-from database.db import get_db, init_db  # noqa: E402
+from database.db import get_db, init_db, create_user, get_user_by_email  # noqa: E402
 
 app = Flask(__name__)
 app.secret_key = os.environ["SECRET_KEY"]
@@ -27,9 +29,39 @@ def landing():
     return render_template("landing.html")
 
 
-@app.route("/register")
+@app.route("/register", methods=["GET", "POST"])
 def register():
-    return render_template("register.html")
+    if request.method == "GET":
+        return render_template("register.html")
+
+    name     = request.form.get("name",             "").strip()
+    email    = request.form.get("email",            "").strip()
+    password = request.form.get("password",         "")
+    confirm  = request.form.get("confirm_password", "")
+
+    if not name or not email or not password or not confirm:
+        return render_template("register.html",
+                               error="All fields are required.",
+                               name=name, email=email)
+
+    if password != confirm:
+        return render_template("register.html",
+                               error="Passwords do not match.",
+                               name=name, email=email)
+
+    if get_user_by_email(email):
+        return render_template("register.html",
+                               error="An account with that email already exists.",
+                               name=name, email=email)
+
+    try:
+        create_user(name, email, generate_password_hash(password))
+    except sqlite3.IntegrityError:
+        return render_template("register.html",
+                               error="An account with that email already exists.",
+                               name=name, email=email)
+
+    return redirect(url_for("login"))
 
 
 @app.route("/login")
